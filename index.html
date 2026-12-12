@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Reloading Stat Lab — Hunting Load Analyzer</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./styles/app.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="app-header">
+      <div>
+        <h1 class="app-title">Reloading Stat Lab</h1>
+        <p class="app-sub">Athlon Rangecraft · Frankford Scale · NZ Maker Annealer · RCBS Summit · Exact Hunting Statistics</p>
+      </div>
+      <div class="header-actions">
+        <span id="pwa-status" class="pill pill-online">Offline Ready</span>
+        <button id="btn-install" class="btn btn-primary btn-sm hidden">Install App</button>
+        <button id="btn-theme" class="btn btn-sm" title="Switch Dark / Light / Outdoor Sun mode">Theme: Dark</button>
+      </div>
+    </header>
+
+    <!-- Sticky Scrollable 8-Tab Navigation -->
+    <nav class="tab-bar" role="tablist">
+      <button class="tab-btn" role="tab" aria-selected="true" data-tab="powder">1. Powder</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="vel">2. Velocity</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="target">3. 2D &amp; Cold-Bore</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="size">4. Sample Size</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="ab">5. A/B &amp; Power</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="wez">6. Hunting WEZ</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="rcbd">7. RCBD Card</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="log">8. Logbook &amp; Backup</button>
+    </nav>
+
+    <!-- ==================== TAB 1: POWDER SELECTOR ==================== -->
+    <section id="tab-powder" class="section-stack">
+      <div class="banner badge-warn">
+        <strong>SAFETY NOTICE:</strong> Burn-rate physics identifies optimal <em>candidate</em> powders only. Never guess or substitute charge weights from a burn-rate chart—always verify published starting &amp; max loads in SAAMI/manufacturer manuals (Hodgdon, Vihtavuori, Hornady, Berger, Barnes, Sierra).
+      </div>
+
+      <div class="split-2">
+        <div class="section-stack">
+          <div class="card">
+            <div class="row-between">
+              <h2>Cartridge &amp; Mode</h2>
+              <div class="seg-group">
+                <button id="pw-mode-all" class="seg-btn active">All Powders</button>
+                <button id="pw-mode-cat" class="seg-btn">My Catalog (<span id="pw-cat-count">0</span>)</button>
+              </div>
+            </div>
+
+            <label class="field">Cartridge Preset (or Custom)
+              <select id="pw-cart"></select>
+            </label>
+
+            <div class="grid-2">
+              <label class="field">Case Capacity (gr H₂O)<input id="pw-cap" type="number" step="0.5" min="15" max="150" value="52.5" /></label>
+              <label class="field">Bore Diameter (in)<input id="pw-bore" type="number" step="0.001" min="0.172" max="0.458" value="0.264" /></label>
+              <label class="field">Bullet Weight (gr)<input id="pw-bwt" type="number" step="1" min="35" max="400" value="143" /></label>
+              <label class="field">Barrel Length (in)<input id="pw-bbl" type="number" step="1" min="16" max="30" value="22" /></label>
+            </div>
+
+            <div class="grid-2">
+              <label class="field">Bullet Construction
+                <select id="pw-btype">
+                  <option value="lead" selected>Lead-Core (ELD-X / Berger / AccuBond)</option>
+                  <option value="mono">Monolithic Copper (Barnes / Hammer)</option>
+                </select>
+              </label>
+              <label class="field">Priority Profile
+                <select id="pw-priority">
+                  <option value="hunting" selected>All-Weather Hunting (Temp)</option>
+                  <option value="velocity">Max Terminal Velocity</option>
+                  <option value="metering">Frankford Scale Metering</option>
+                  <option value="instock">2025–26 Availability</option>
+                </select>
+              </label>
+            </div>
+
+            <label class="check-row">
+              <input id="pw-hide-scarce" type="checkbox" />
+              Hide chronically scarce powders (Alliant Reloder mil-allocated)
+            </label>
+          </div>
+
+          <div class="card">
+            <div class="row-between">
+              <h3>My Available Powder Catalog</h3>
+              <div class="row-wrap">
+                <button id="pw-cat-starter" class="btn btn-sm">Starter</button>
+                <button id="pw-cat-all" class="btn btn-sm">All</button>
+                <button id="pw-cat-clear" class="btn btn-sm">Clear</button>
+              </div>
+            </div>
+            <input id="pw-search" type="text" placeholder="Filter powders (H4350, Varget, N565, StaBALL)..." />
+            <div id="pw-catalog-grid" class="catalog-box"></div>
+
+            <details>
+              <summary>+ Add Custom Powder to Shelf</summary>
+              <div class="grid-2" style="margin-top:8px;">
+                <input id="pw-cust-name" type="text" placeholder="Powder name (e.g., IMR 7828 SSC)" style="grid-column:1 / -1;" />
+                <label class="field">Burn Index (85–174)<input id="pw-cust-idx" type="number" min="80" max="175" value="148" /></label>
+                <label class="field">Temp Stability (1–5)<input id="pw-cust-temp" type="number" min="1" max="5" value="4" /></label>
+                <label class="field">Chemistry
+                  <select id="pw-cust-chem">
+                    <option value="Single-Base Extruded">Single-Base Extruded</option>
+                    <option value="Double-Base Extruded">Double-Base Extruded</option>
+                    <option value="Temp-Stable Ball">Temp-Stable Ball</option>
+                    <option value="Standard Ball">Standard Ball</option>
+                  </select>
+                </label>
+                <div style="display:flex;align-items:flex-end;">
+                  <button id="pw-cust-add" class="btn btn-primary btn-full">Add &amp; Select</button>
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="grid-4" id="pw-kpis"></div>
+          <div class="scroll-x"><canvas id="pw-canvas" class="chart-cv" width="640" height="145"></canvas></div>
+          <div id="pw-verdict-banner" class="banner"></div>
+          <div class="scroll-x"><table class="data-table" id="pw-results-table"></table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: VELOCITY & LADDER ==================== -->
+    <section id="tab-vel" class="section-stack hidden">
+      <div class="split-2">
+        <div class="card">
+          <div class="row-between">
+            <h2>Athlon Rangecraft Shot String</h2>
+            <div class="row-wrap">
+              <label class="btn btn-outline btn-sm" for="vel-file">Import CSV</label>
+              <input id="vel-file" type="file" accept=".csv,.txt" class="hidden" />
+              <button id="vel-preset-30" class="btn btn-sm">30-rd</button>
+              <button id="vel-preset-10" class="btn btn-sm">10-rd</button>
+              <button id="vel-preset-5" class="btn btn-sm">5-rd</button>
+            </div>
+          </div>
+          <label class="field">Paste velocities (fps) or import Athlon Rangecraft CSV
+            <textarea id="vel-input" rows="5"></textarea>
+          </label>
+          <div class="grid-2">
+            <label class="field">Max Target SD Spec (fps)<input id="vel-spec-sd" type="number" step="0.5" value="12" /></label>
+            <label class="field">Max 95% UCL Spec (fps)<input id="vel-spec-ucl" type="number" step="0.5" value="18" /></label>
+          </div>
+          <div id="vel-gate-box" class="banner"></div>
+        </div>
+
+        <div class="card">
+          <div class="grid-4" id="vel-metrics"></div>
+          <div id="vel-grubbs" class="diag-box"></div>
+          <div class="scroll-x"><canvas id="vel-canvas" class="chart-cv" width="640" height="230"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row-between">
+          <div>
+            <h2>Phase 1: Pressure Ceiling &amp; Velocity Slope (OLS Regression)</h2>
+            <p class="muted">Enter <code>charge_gr, velocity_fps</code> pairs (1 shot/step). Computes slope β₁ &amp; safe working ceiling.</p>
+          </div>
+          <div class="row-wrap">
+            <label class="field" style="flex-direction:row;align-items:center;">Margin (%)
+              <input id="ladder-margin" type="number" step="0.5" min="1" max="6" value="2.5" style="width:74px;" />
+            </label>
+            <button id="ladder-preset" class="btn btn-sm">Sample Ladder</button>
+          </div>
+        </div>
+        <div class="split-2">
+          <div class="section-stack">
+            <textarea id="ladder-input" rows="7"></textarea>
+            <div id="ladder-stats" class="grid-2"></div>
+          </div>
+          <div class="scroll-x"><canvas id="ladder-canvas" class="chart-cv" width="680" height="230"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: 2D GROUP & COLD-BORE ==================== -->
+    <section id="tab-target" class="section-stack hidden">
+      <div class="split-2">
+        <div class="card">
+          <div class="row-between">
+            <h2>POA-Anchored Shot Coordinates</h2>
+            <div class="row-wrap">
+              <button id="tgt-preset-30" class="btn btn-sm">30-rd CB</button>
+              <button id="tgt-preset-10" class="btn btn-sm">10-rd</button>
+              <button id="tgt-preset-drift" class="btn btn-sm">Drift</button>
+            </div>
+          </div>
+          <p class="muted">Format: <code>x, y [, string_id, CB|WB]</code> from exact POA (+X right, +Y up).</p>
+          <textarea id="tgt-input" rows="8"></textarea>
+          <div class="grid-3">
+            <label class="field">Units
+              <select id="tgt-units">
+                <option value="moa">MOA</option>
+                <option value="in">Inches</option>
+              </select>
+            </label>
+            <label class="field">Dist (yds)<input id="tgt-dist" type="number" value="100" min="25" max="1000" /></label>
+            <label class="field">Max MR (MOA)<input id="tgt-spec-mr" type="number" step="0.05" value="0.40" /></label>
+          </div>
+          <div id="tgt-gate-box" class="banner"></div>
+          <button id="tgt-send-wez" class="btn btn-outline btn-full">Send Verified σ &amp; Cold-Bore Offset → Tab 6 (WEZ)</button>
+        </div>
+
+        <div class="card">
+          <div class="grid-4" id="tgt-metrics"></div>
+          <div class="sub-split-target">
+            <div class="scroll-x"><canvas id="tgt-canvas" class="chart-cv" width="380" height="380" style="max-width:380px;margin:0 auto;"></canvas></div>
+            <div id="tgt-diagnostics" class="section-stack"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: SAMPLE SIZE CALCULATOR ==================== -->
+    <section id="tab-size" class="section-stack hidden">
+      <div class="card">
+        <h2>Exact Reloading Sample Size Calculator</h2>
+        <div class="grid-4">
+          <label class="field">Significance (α)
+            <select id="ss-alpha">
+              <option value="0.05" selected>0.05 (95%)</option>
+              <option value="0.10">0.10 (90% Screen)</option>
+              <option value="0.01">0.01 (99% Strict)</option>
+            </select>
+          </label>
+          <label class="field">Target Power (1−β)
+            <select id="ss-power">
+              <option value="0.80" selected>80% (Standard)</option>
+              <option value="0.90">90% (High)</option>
+              <option value="0.95">95% (Very High)</option>
+            </select>
+          </label>
+          <label class="field">Test Tail
+            <select id="ss-tails">
+              <option value="2" selected>Two-Sided (A ≠ B)</option>
+              <option value="1">One-Sided (B &lt; A)</option>
+            </select>
+          </label>
+          <label class="field">Cooling Block
+            <select id="ss-blocksize">
+              <option value="3" selected>3 shots / cool</option>
+              <option value="5">5 shots / cool</option>
+            </select>
+          </label>
+        </div>
+        <label class="check-row">
+          <input id="ss-bonf" type="checkbox" checked />
+          Apply Bonferroni Multiple-Comparison Adjustment (α_adj = α / C(k,2)) when comparing k ≥ 3 loads
+        </label>
+      </div>
+
+      <div class="split-2 split-even">
+        <div class="card">
+          <h3>1. A/B 2D Dispersion (F-Test, df = 2n−2)</h3>
+          <div class="grid-2">
+            <label class="field">True σ Ratio: <strong id="ss-r2d-lbl" class="mono">1.45×</strong>
+              <input id="ss-r2d" type="range" min="1.15" max="2.50" step="0.05" value="1.45" />
+            </label>
+            <label class="field">Loads (k)<input id="ss-k2d" type="number" min="2" max="5" value="2" /></label>
+          </div>
+          <div id="ss-out-2d" class="grid-3"></div>
+          <button id="ss-send-rcbd" class="btn btn-outline btn-full">Send n → Tab 7 (RCBD Range Card)</button>
+        </div>
+
+        <div class="card">
+          <h3>2. A/B 1D Velocity SD (F-Test, df = n−1)</h3>
+          <div class="grid-2">
+            <label class="field">True SD Ratio: <strong id="ss-r1d-lbl" class="mono">1.65×</strong>
+              <input id="ss-r1d" type="range" min="1.20" max="3.00" step="0.05" value="1.65" />
+            </label>
+            <label class="field">Loads (k)<input id="ss-k1d" type="number" min="2" max="5" value="2" /></label>
+          </div>
+          <div id="ss-out-1d" class="grid-3"></div>
+          <p class="muted">1D velocity has half the degrees of freedom of 2D dispersion, needing ~2× more rounds.</p>
+        </div>
+
+        <div class="card">
+          <h3>3. Mean Velocity Shift / Lot-Change (t-Test)</h3>
+          <div class="grid-3">
+            <label class="field">Shift ΔV (fps)<input id="ss-dv" type="number" min="3" max="100" value="15" /></label>
+            <label class="field">Expected SD<input id="ss-sdv" type="number" min="2" max="50" step="0.5" value="12" /></label>
+            <label class="field">Design
+              <select id="ss-tdesign">
+                <option value="two" selected>2-Sample (n+n)</option>
+                <option value="base30">vs Base (n₀=30)</option>
+              </select>
+            </label>
+          </div>
+          <div id="ss-out-mv" class="grid-3"></div>
+        </div>
+
+        <div class="card">
+          <h3>4. Estimation Precision (Chi-Square CI Width)</h3>
+          <label class="field">Max Upper-Bound Margin: <strong id="ss-margin-lbl" class="mono">+25%</strong>
+            <input id="ss-margin" type="range" min="10" max="80" step="5" value="25" />
+          </label>
+          <div id="ss-out-ci" class="grid-2"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Lookup Table &amp; Barrel-Life Comparison</h3>
+        <div class="split-2 split-even">
+          <div class="scroll-x"><table class="data-table" id="ss-matrix"></table></div>
+          <div class="scroll-x"><canvas id="ss-canvas" class="chart-cv" width="520" height="220"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: A/B COMPARISON & POWER ==================== -->
+    <section id="tab-ab" class="section-stack hidden">
+      <div class="split-2 split-even">
+        <div class="card">
+          <h2>A/B 2D Dispersion (Exact F-Test)</h2>
+          <div class="grid-2">
+            <div class="diag-box section-stack">
+              <strong>Load A (Baseline)</strong>
+              <label class="field">Radial σ or MR<input id="ab-sig-a" type="number" step="0.01" value="0.38" /></label>
+              <label class="field">Shots (n_A)<input id="ab-na" type="number" min="3" max="200" value="10" /></label>
+            </div>
+            <div class="diag-box section-stack">
+              <strong>Load B (Candidate)</strong>
+              <label class="field">Radial σ or MR<input id="ab-sig-b" type="number" step="0.01" value="0.28" /></label>
+              <label class="field">Shots (n_B)<input id="ab-nb" type="number" min="3" max="200" value="10" /></label>
+            </div>
+          </div>
+          <div id="ab-disp-result" class="banner"></div>
+        </div>
+
+        <div class="card">
+          <h2>A/B Velocity &amp; Lot-Change SPC</h2>
+          <div class="grid-2">
+            <div class="diag-box section-stack">
+              <strong>Baseline / Lot A</strong>
+              <div class="grid-3">
+                <label class="field">Mean<input id="ab-va" type="number" value="2860" /></label>
+                <label class="field">SD<input id="ab-sa" type="number" step="0.5" value="10.2" /></label>
+                <label class="field">n<input id="ab-vna" type="number" min="3" value="30" /></label>
+              </div>
+            </div>
+            <div class="diag-box section-stack">
+              <strong>New Lot / Load B</strong>
+              <div class="grid-3">
+                <label class="field">Mean<input id="ab-vb" type="number" value="2884" /></label>
+                <label class="field">SD<input id="ab-sb" type="number" step="0.5" value="11.5" /></label>
+                <label class="field">n<input id="ab-vnb" type="number" min="3" value="10" /></label>
+              </div>
+            </div>
+          </div>
+          <label class="field" style="flex-direction:row;align-items:center;gap:8px;">Phase 1 Slope β₁ (fps/gr):
+            <input id="ab-slope" type="number" step="1" value="38" style="width:84px;" />
+          </label>
+          <div id="ab-vel-result" class="banner"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row-between">
+          <div>
+            <h2>Statistical Power Curve (Why 3- &amp; 5-Shot Tests Fail)</h2>
+            <p class="muted">Probability of detecting a true σ reduction (α = 0.05, two-sided F-test) vs. shots/load.</p>
+          </div>
+          <div class="row-wrap">
+            <label class="field">Ratio: <strong id="pwr-ratio-val" class="mono">1.50×</strong>
+              <input id="pwr-ratio" type="range" min="1.15" max="2.50" step="0.05" value="1.50" style="width:130px;" />
+            </label>
+            <label class="field">Highlight n: <strong id="pwr-n-val" class="mono">15 rds</strong>
+              <input id="pwr-n" type="range" min="3" max="40" step="1" value="15" style="width:130px;" />
+            </label>
+          </div>
+        </div>
+        <div class="split-2">
+          <div class="scroll-x"><canvas id="pwr-canvas" class="chart-cv" width="660" height="230"></canvas></div>
+          <div id="pwr-summary" class="section-stack"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 6: HUNTING WEZ ==================== -->
+    <section id="tab-wez" class="section-stack hidden">
+      <div class="split-2">
+        <div class="card">
+          <div class="row-between">
+            <h2>Hunting System &amp; Error Budget</h2>
+            <select id="wez-preset" style="width:auto;max-width:240px;">
+              <option value="custom">Cartridge Preset...</option>
+              <option value="65cm">6.5 CM · 143 ELD-X (2720, .315)</option>
+              <option value="7prc">7 PRC · 175 ELD-X (2980, .347)</option>
+              <option value="308">308 Win · 168 TTSX (2700, .235)</option>
+              <option value="300wm">300 WM · 215 Hybrid (2900, .354)</option>
+            </select>
+          </div>
+          <div class="grid-2">
+            <label class="field">Distance (yds)<input id="wez-dist" type="number" min="50" max="1000" step="25" value="400" /></label>
+            <label class="field">Vital Diam (in)<input id="wez-vital" type="number" min="4" max="16" step="0.5" value="8" /></label>
+            <label class="field">Muzzle Vel (fps)<input id="wez-mv" type="number" min="1800" max="3600" step="10" value="2860" /></label>
+            <label class="field">Bullet G7 BC<input id="wez-bc" type="number" min="0.12" max="0.50" step="0.005" value="0.315" /></label>
+            <label class="field">Rifle σ (MOA)<input id="wez-sig" type="number" min="0.05" max="1.5" step="0.02" value="0.30" /></label>
+            <label class="field">Vel SD (fps)<input id="wez-sd" type="number" min="1" max="50" step="1" value="10" /></label>
+            <label class="field">Field Pos σ (MOA)<input id="wez-field" type="number" min="0" max="2" step="0.05" value="0.35" /></label>
+            <label class="field">Wind Error σ (mph)<input id="wez-wind" type="number" min="0" max="10" step="0.25" value="2.0" /></label>
+            <label class="field">CB Offset X (MOA)<input id="wez-ox" type="number" min="-2" max="2" step="0.05" value="0.05" /></label>
+            <label class="field">CB Offset Y (MOA)<input id="wez-oy" type="number" min="-2" max="2" step="0.05" value="0.20" /></label>
+            <label class="field">Min Expand (fps)<input id="wez-minv" type="number" min="1400" max="2400" step="50" value="1800" /></label>
+            <label class="field">Density Alt (ft)<input id="wez-da" type="number" min="-1000" max="14000" step="500" value="0" /></label>
+          </div>
+          <div id="wez-verdict" class="banner"></div>
+        </div>
+
+        <div class="card">
+          <div class="grid-4" id="wez-kpis"></div>
+          <div class="sub-split-wez">
+            <div class="scroll-x"><canvas id="wez-target-canvas" class="chart-cv" width="280" height="280" style="max-width:280px;margin:0 auto;"></canvas></div>
+            <div class="scroll-x"><canvas id="wez-curve-canvas" class="chart-cv" width="400" height="280"></canvas></div>
+          </div>
+          <div id="wez-budget" class="section-stack"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 7: RCBD RANGE CARD ==================== -->
+    <section id="tab-rcbd" class="section-stack hidden">
+      <div class="card">
+        <div class="row-between">
+          <div>
+            <h2>Phase 3: Randomized Complete Block Design (RCBD)</h2>
+            <p class="muted">Eliminates wind, mirage, fouling &amp; barrel-heat confounding across candidate loads.</p>
+          </div>
+          <div class="row-wrap">
+            <button id="rcbd-gen" class="btn btn-primary btn-sm">Shuffle Schedule</button>
+            <button id="rcbd-copy" class="btn btn-sm">Copy Text Card</button>
+          </div>
+        </div>
+        <div class="grid-2">
+          <label class="field">Treatments (comma-separated, 2–5)
+            <input id="rcbd-labels" type="text" value="A: 0.020&quot; Jump, B: 0.050&quot; Jump, C: 0.080&quot; Jump" />
+          </label>
+          <label class="field">Thermal Blocks (Shots / Treatment)
+            <input id="rcbd-blocks" type="number" min="5" max="20" value="10" />
+          </label>
+        </div>
+        <div id="rcbd-summary" class="muted"></div>
+        <div class="scroll-x"><table class="data-table" id="rcbd-table"></table></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 8: LOAD LOGBOOK & BACKUP ==================== -->
+    <section id="tab-log" class="section-stack hidden">
+      <div class="split-2">
+        <div class="card">
+          <h2>Save Verified Hunting Load Recipe</h2>
+          <div class="grid-2">
+            <label class="field">Rifle / Cartridge<input id="log-rifle" type="text" placeholder="Tikka T3x 6.5 CM" /></label>
+            <label class="field">Bullet &amp; Jump / CBTO<input id="log-bullet" type="text" placeholder="143 ELD-X @ 0.050&quot; jump" /></label>
+            <label class="field">Powder &amp; Charge (gr)<input id="log-powder" type="text" placeholder="H4350 · 41.5 gr (Lot #...)" /></label>
+            <label class="field">Primer &amp; Brass<input id="log-primer" type="text" placeholder="CCI BR2 · Lapua 3x" /></label>
+            <label class="field">NZ Annealer Timer (s)<input id="log-anneal" type="text" placeholder="4.2 s (750°F Tempilaq)" /></label>
+            <label class="field">RCBS Summit Bump / Mandrel<input id="log-press" type="text" placeholder="0.0025&quot; bump · .262 mandrel" /></label>
+            <label class="field">Verified MV / SD (n=30)<input id="log-vel" type="text" placeholder="2722 fps / SD 9.4 fps" /></label>
+            <label class="field">Verified MR / CB Shift<input id="log-prec" type="text" placeholder="MR 0.31 MOA · CB +0.15Y" /></label>
+          </div>
+          <label class="field">Notes (Temp Sensitivity, Trued G7 BC, Max Ethical Range)
+            <textarea id="log-notes" rows="2" placeholder="0.14 fps/°F · G7 .315 · Max ethical 500 yds @ 8,000 ft DA"></textarea>
+          </label>
+          <button id="log-save" class="btn btn-primary btn-full">Save Recipe to Device Logbook</button>
+        </div>
+
+        <div class="card">
+          <div class="row-between">
+            <h2>Saved Recipes &amp; Full Device Backup</h2>
+            <div class="row-wrap">
+              <button id="backup-export" class="btn btn-outline btn-sm">Export JSON Backup</button>
+              <label class="btn btn-sm" for="backup-import">Import JSON</label>
+              <input id="backup-import" type="file" accept=".json" class="hidden" />
+            </div>
+          </div>
+          <p class="muted">Export backs up your <strong>Powder Catalog, Custom Powders, and Saved Load Recipes</strong> into a portable JSON file for Google Drive or device migration.</p>
+          <div id="backup-msg" class="banner hidden"></div>
+          <div id="log-list" class="section-stack"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
