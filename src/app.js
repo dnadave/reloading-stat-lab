@@ -58,6 +58,7 @@ function applyTheme(theme) {
   const btn = document.getElementById('btn-theme');
   if (btn) btn.textContent = THEME_LABELS[t];
   try { localStorage.setItem(KEYS.THEME, t); } catch (_) {}
+  try { window.AndroidBridge?.onThemeChanged?.(t); } catch (_) {}
   redrawAll();
 }
 
@@ -934,13 +935,28 @@ function showBackupMsg(text, cls = 'badge-pass') {
 // =========================================================================
 // WIRING, PWA INSTALL & BOOTSTRAP
 // =========================================================================
-function switchTab(id) {
+const tabHistory = ['powder'];
+
+function switchTab(id, fromBack = false) {
+  if (!fromBack && tabHistory[tabHistory.length - 1] !== id) {
+    tabHistory.push(id);
+    if (tabHistory.length > 20) tabHistory.shift();
+  }
   document.querySelectorAll('[role="tab"]').forEach(btn => btn.setAttribute('aria-selected', btn.dataset.tab === id ? 'true' : 'false'));
   ['powder', 'vel', 'target', 'size', 'ab', 'wez', 'rcbd', 'log'].forEach(t => {
     document.getElementById('tab-' + t).classList.toggle('hidden', t !== id);
   });
   redrawAll();
 }
+
+window.__handleAndroidBack = () => {
+  if (tabHistory.length > 1) {
+    tabHistory.pop();
+    switchTab(tabHistory[tabHistory.length - 1], true);
+    return true;
+  }
+  return false;
+};
 
 function redrawAll() {
   updatePowderUI();
@@ -1097,28 +1113,40 @@ function init() {
     showBackupMsg('Recipe saved to device logbook.');
   });
 
+  const restoreBackupText = (text) => {
+    try {
+      const data = JSON.parse(text);
+      if (Array.isArray(data.customPowders)) customPowders = data.customPowders;
+      if (Array.isArray(data.ownedPowderIds)) ownedIds = new Set(data.ownedPowderIds);
+      if (Array.isArray(data.logbook)) logbook = data.logbook;
+      saveStorage(); renderCatalogGrid(); renderLogbook(); updatePowderUI();
+      showBackupMsg(`Restored ${ownedIds.size} shelf powders & ${logbook.length} recipes.`);
+      return true;
+    } catch (_) {
+      showBackupMsg('Invalid backup JSON file.', 'badge-fail');
+      return false;
+    }
+  };
+
   document.getElementById('backup-export').addEventListener('click', () => {
     const payload = { version: 1, exportedAt: new Date().toISOString(), ownedPowderIds: [...ownedIds], customPowders, logbook };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const filename = `reloading-stat-lab-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    const json = JSON.stringify(payload, null, 2);
+    if (typeof window.AndroidBridge?.exportJsonBackup === 'function') {
+      window.AndroidBridge.exportJsonBackup(filename, json);
+      return;
+    }
+    const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = `reloading-stat-lab-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.href = url; a.download = filename;
     a.click(); URL.revokeObjectURL(url);
     showBackupMsg('JSON backup downloaded.');
   });
 
   document.getElementById('backup-import').addEventListener('change', async e => {
     const file = e.target.files?.[0]; if (!file) return;
-    try {
-      const data = JSON.parse(await file.text());
-      if (Array.isArray(data.customPowders)) customPowders = data.customPowders;
-      if (Array.isArray(data.ownedPowderIds)) ownedIds = new Set(data.ownedPowderIds);
-      if (Array.isArray(data.logbook)) logbook = data.logbook;
-      saveStorage(); renderCatalogGrid(); renderLogbook(); updatePowderUI();
-      showBackupMsg(`Restored ${ownedIds.size} shelf powders & ${logbook.length} recipes.`);
-    } catch (_) {
-      showBackupMsg('Invalid backup JSON file.', 'badge-fail');
-    }
+    restoreBackupText(await file.text());
     e.target.value = '';
   });
 
@@ -1129,11 +1157,57 @@ function init() {
     applyTheme(next);
   });
 
-  // PWA Service Worker & Install Prompt
-  if ('serviceWorker' in navigator) {
+  // Native Android APK Bridge Callbacks (Pixel Fold posture, safe insets, SAF export, Open-With CSV/JSON)
+  const isAndroidApp = typeof window.AndroidBridge !== 'undefined';
+  window.__onAndroidBackupResult = (ok, msg) => {
+    showBackupMsg(msg || (ok ? 'Backup saved to device.' : 'Backup canceled.'), ok ? 'badge-pass' : 'badge-warn');
+  };
+  window.__importExternalFile = (filename, content) => {
+    const lower = String(filename || '').toLowerCase();
+    const trimmed = String(content || '').trim();
+    if (lower.endsWith('.json') || (trimmed.startsWith('{') && trimmed.includes('ownedPowderIds'))) {
+      switchTab('log');
+      restoreBackupText(trimmed);
+      return;
+    }
+    switchTab('vel');
+    document.getElementById('vel-input').value = content;
+    updateVelocity();
+  };
+  const POSTURE_LABELS = {
+    folded: 'App · Folded',
+    unfolded: 'App · Unfolded',
+    book: 'App · Book Mode',
+    tabletop: 'App · Tabletop'
+  };
+  window.__applyAndroidLayout = (info) => {
+    if (!info || typeof info !== 'object') return;
+    const root = document.documentElement;
+    if (typeof info.safeTopDp === 'number') root.style.setProperty('--android-safe-top', `${info.safeTopDp}px`);
+    if (typeof info.safeRightDp === 'number') root.style.setProperty('--android-safe-right', `${info.safeRightDp}px`);
+    if (typeof info.safeBottomDp === 'number') root.style.setProperty('--android-safe-bottom', `${info.safeBottomDp}px`);
+    if (typeof info.safeLeftDp === 'number') root.style.setProperty('--android-safe-left', `${info.safeLeftDp}px`);
+    if (info.posture) root.setAttribute('data-fold-posture', info.posture);
+    if (info.hingeOrientation === 'vertical' && info.hingeLeftDp > 0) {
+      root.setAttribute('data-fold-hinge', 'vertical');
+      root.style.setProperty('--fold-left-pane', `${info.hingeLeftDp}px`);
+      root.style.setProperty('--fold-hinge-gap', `${Math.max(0, info.hingeWidthDp || 0)}px`);
+    } else {
+      root.removeAttribute('data-fold-hinge');
+    }
+    const pill = document.getElementById('pwa-status');
+    if (pill && isAndroidApp) {
+      pill.textContent = POSTURE_LABELS[info.posture] || 'Offline App';
+    }
+    requestAnimationFrame(() => redrawAll());
+  };
+
+  // PWA Service Worker & Install Prompt (skipped inside bundled Android APK)
+  if (!isAndroidApp && 'serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
   window.addEventListener('beforeinstallprompt', e => {
+    if (isAndroidApp) return;
     e.preventDefault();
     deferredInstallPrompt = e;
     document.getElementById('btn-install').classList.remove('hidden');
@@ -1147,6 +1221,11 @@ function init() {
   });
   const updateOnline = () => {
     const pill = document.getElementById('pwa-status');
+    if (isAndroidApp) {
+      const posture = document.documentElement.getAttribute('data-fold-posture');
+      pill.textContent = POSTURE_LABELS[posture] || 'Offline App';
+      return;
+    }
     pill.textContent = navigator.onLine ? 'Offline Ready' : 'Offline Mode';
   };
   window.addEventListener('online', updateOnline);
@@ -1162,6 +1241,7 @@ function init() {
   generateRCBD();
   const savedTheme = (() => { try { return localStorage.getItem(KEYS.THEME); } catch (_) { return null; } })();
   applyTheme(savedTheme || (window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
+  try { window.AndroidBridge?.onWebReady?.(); } catch (_) {}
 }
 
 init();

@@ -1,0 +1,14 @@
+# Android build & local artifacts
+android/.gradle/
+android/local.properties
+android/app/build/
+android/build/
+android/app/src/main/assets/www/
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Node / OS
+node_modules/
+.DS_Store

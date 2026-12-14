@@ -12,7 +12,14 @@ Zero-dependency, offline-capable Progressive Web App (PWA) for statistically rig
 7. **RCBD Range Card:** Fisher–Yates randomized thermal-block firing order generator.
 8. **Load Logbook & Backup:** Save verified hunting load recipes locally and export/import full JSON backups (Powder Catalog + Custom Powders + Logbook).
 
-## Installing on Pixel Fold (Android Chrome)
+## Installing on Pixel Fold (Android APK or Chrome PWA)
+
+### Option A: Sideloadable Pixel Fold Android APK (Recommended)
+1. Download `reloading-stat-lab-v1.1.0-pixel-fold.apk` from the latest [GitHub Release](https://github.com/dnadave/reloading-stat-lab/releases/latest) directly on your Pixel Fold.
+2. Tap the downloaded `.apk` and allow installation from your browser/Files app if prompted.
+3. Bundles 100% of assets locally (`WebViewAssetLoader`, zero network permissions), adds **Jetpack WindowManager** Pixel Fold hinge/posture detection (Folded / Unfolded / Book Mode / Tabletop), native Android **Storage Access Framework** JSON backup export, and direct **Open With / Share** import for Athlon Rangecraft `.csv` exports and `.json` backups.
+
+### Option B: Chrome PWA (GitHub Pages)
 1. Open the hosted GitHub Pages URL (`https://dnadave.github.io/reloading-stat-lab/`) in Chrome.
 2. Tap **Install App** in the top header (or Chrome Menu → **Add to Home screen / Install app**).
 3. Once loaded once, the Service Worker (`sw.js`) caches 100% of assets—works completely offline at remote ranges with zero cell signal.
@@ -22,6 +29,10 @@ Zero-dependency, offline-capable Progressive Web App (PWA) for statistically rig
 ```bash
 npm test      # Runs exact math, G7 Density Altitude, powder engine, CSV, and DOM ID tests
 npm run serve # Serves locally at http://localhost:8080
+```
+To build the Android APK locally (requires Android SDK 35 & Gradle 8.8+):
+```bash
+cd android && gradle assembleRelease
 ```
 
 ## Documentation
